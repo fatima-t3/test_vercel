@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You are the best in the world</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1b0b33;
+    --bg2: #3a1670;
+    --accent: #ffd23f;
+    --accent2: #ff4d8d;
+    --text: #fff7e6;
+  }
+  [data-theme="ocean"]  { --bg:#06233a; --bg2:#0b5d7a; --accent:#2fe0b5; --accent2:#ffd23f; --text:#eafffa; }
+  [data-theme="sunset"] { --bg:#3b0d2a; --bg2:#b8325a; --accent:#ffb347; --accent2:#fff0a8; --text:#fff3ea; }
+  [data-theme="forest"] { --bg:#0e2a1c; --bg2:#25693f; --accent:#c8f169; --accent2:#7de3c1; --text:#f2ffe6; }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    color: var(--text);
+    background: radial-gradient(circle at 30% 20%, var(--bg2), var(--bg) 70%);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    transition: background .6s;
+  }
+  #glow {
+    position: fixed; width: 420px; height: 420px; border-radius: 50%;
+    background: radial-gradient(circle, var(--accent2) 0%, transparent 65%);
+    opacity: .28; pointer-events: none;
+    transform: translate(-50%, -50%); left: 50%; top: 50%;
+    transition: background .6s;
+  }
+  canvas { position: fixed; inset: 0; pointer-events: none; }
+  main { position: relative; text-align: center; padding: 24px; max-width: 980px; }
+  .greet { font-size: clamp(1rem, 2.4vw, 1.4rem); min-height: 1.6em; opacity: .85; }
+  h1 {
+    font-weight: 800;
+    font-size: clamp(2.6rem, 9vw, 6.5rem);
+    line-height: 1;
+    margin: 12px 0 28px;
+    letter-spacing: -.02em;
+  }
+  h1 .w { display: inline-block; margin-right: .25em; }
+  h1 .l {
+    display: inline-block;
+    transition: transform .25s, color .25s;
+    cursor: default;
+  }
+  h1 .l:hover { transform: translateY(-.12em) rotate(-6deg) scale(1.15); color: var(--accent); }
+  h1 .best {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+  }
+  h1 .best .l:hover { color: transparent; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
+  input {
+    font: inherit; padding: 12px 18px; border-radius: 999px;
+    border: 2px solid var(--accent); background: rgba(255,255,255,.08);
+    color: var(--text); min-width: 220px; outline: none;
+  }
+  input::placeholder { color: var(--text); opacity: .55; }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--accent2); outline-offset: 3px; }
+  button.go {
+    font: inherit; font-weight: 800; padding: 12px 24px; border-radius: 999px; border: 0;
+    background: var(--accent); color: var(--bg); cursor: pointer;
+    transition: transform .15s;
+  }
+  button.go:active { transform: scale(.94); }
+  .themes { display: flex; gap: 10px; justify-content: center; margin-top: 26px; }
+  .themes button {
+    width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--text);
+    cursor: pointer; transition: transform .15s;
+  }
+  .themes button:hover { transform: scale(1.18); }
+  .themes button[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--accent); }
+  .hint { margin-top: 22px; font-size: .9rem; opacity: .6; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<canvas id="fx"></canvas>
+
+<main>
+  <p class="greet" id="greet">Bonjour, toi.</p>
+  <h1 id="title" aria-label="You are the best in the world"></h1>
+
+  <form class="controls" id="form">
+    <input id="name" type="text" placeholder="Ton prénom…" autocomplete="off" maxlength="24" aria-label="Ton prénom">
+    <button class="go" type="submit">C’est moi !</button>
+    <button class="go" type="button" id="boom">Fête !</button>
+  </form>
+
+  <div class="themes" role="group" aria-label="Couleurs">
+    <button aria-label="Violet" aria-pressed="true" data-t="" style="background:linear-gradient(135deg,#3a1670,#ffd23f)"></button>
+    <button aria-label="Océan" aria-pressed="false" data-t="ocean" style="background:linear-gradient(135deg,#0b5d7a,#2fe0b5)"></button>
+    <button aria-label="Coucher de soleil" aria-pressed="false" data-t="sunset" style="background:linear-gradient(135deg,#b8325a,#ffb347)"></button>
+    <button aria-label="Forêt" aria-pressed="false" data-t="forest" style="background:linear-gradient(135deg,#25693f,#c8f169)"></button>
+  </div>
+  <p class="hint">Écris ton prénom, change les couleurs, clique n’importe où.</p>
+</main>
+
+<script>
+  // --- Titre : chaque lettre est animable
+  const phrase = "You are the best in the world";
+  const title = document.getElementById("title");
+  phrase.split(" ").forEach((word, i) => {
+    const w = document.createElement("span");
+    w.className = "w" + (word === "best" ? " best" : "");
+    [...word].forEach(ch => {
+      const l = document.createElement("span");
+      l.className = "l"; l.textContent = ch; w.appendChild(l);
+    });
+    title.appendChild(w);
+  });
+
+  // --- Prénom
+  const greet = document.getElementById("greet");
+  document.getElementById("form").addEventListener("submit", e => {
+    e.preventDefault();
+    const n = document.getElementById("name").value.trim();
+    greet.textContent = n ? "Oui, " + n + ", c’est bien de toi qu’on parle !" : "Bonjour, toi.";
+    boom(innerWidth / 2, innerHeight / 2);
+  });
+
+  // --- Thèmes
+  document.querySelectorAll(".themes button").forEach(b => {
+    b.addEventListener("click", () => {
+      const t = b.dataset.t;
+      if (t) document.documentElement.setAttribute("data-theme", t);
+      else document.documentElement.removeAttribute("data-theme");
+      document.querySelectorAll(".themes button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    });
+  });
+
+  // --- Lueur qui suit la souris
+  const glow = document.getElementById("glow");
+  addEventListener("pointermove", e => { glow.style.left = e.clientX + "px"; glow.style.top = e.clientY + "px"; });
+
+  // --- Confettis
+  const cv = document.getElementById("fx"), ctx = cv.getContext("2d");
+  let parts = [];
+  function resize() { cv.width = innerWidth; cv.height = innerHeight; }
+  addEventListener("resize", resize); resize();
+
+  function boom(x, y) {
+    const css = getComputedStyle(document.documentElement);
+    const colors = ["--accent", "--accent2", "--text"].map(v => css.getPropertyValue(v).trim());
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 8;
+      parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 4,
+        r: 3 + Math.random() * 5, c: colors[i % 3], life: 1 });
+    }
+  }
+  document.getElementById("boom").addEventListener("click", () => boom(innerWidth / 2, innerHeight / 2));
+  addEventListener("pointerdown", e => { if (!e.target.closest("button, input")) boom(e.clientX, e.clientY); });
+
+  (function loop() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    parts = parts.filter(p => p.life > 0);
+    parts.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.vy += .25; p.life -= .012;
+      ctx.globalAlpha = Math.max(p.life, 0);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(p.x, p.y, p.r, p.r * 1.6);
+    });
+    requestAnimationFrame(loop);
+  })();
+</script>
+</body>
+</html>
